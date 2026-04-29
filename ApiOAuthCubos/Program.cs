@@ -25,6 +25,16 @@ HelperActionServicesOAuth helper = new HelperActionServicesOAuth(builder.Configu
 builder.Services.AddSingleton<HelperActionServicesOAuth>(helper);
 builder.Services.AddAuthentication(helper.GetAuthenticateSchema()).AddJwtBearer(helper.GetJwtBearerOptions());
 
+// Add CORS to allow Authorization header from browser clients
+builder.Services.AddCors(options =>
+{
+    options.AddDefaultPolicy(policy =>
+    {
+        policy.AllowAnyOrigin()
+              .AllowAnyHeader()
+              .AllowAnyMethod();
+    });
+});
 
 KeyVaultSecret secret = await secretClient.GetSecretAsync("SqlAzure");
 string connectionString = secret.Value;
@@ -36,7 +46,8 @@ KeyVaultSecret storageSecret = await secretClient.GetSecretAsync("Storage");
 string storage = storageSecret.Value;
 BlobServiceClient blobService = new BlobServiceClient(storage);
 builder.Services.AddTransient<BlobServiceClient>(x => blobService);
-builder.Services.AddTransient<ServiceStorageBlob>();
+// Register ServiceStorageBlob with the connection string so it can generate SAS tokens
+builder.Services.AddTransient<ServiceStorageBlob>(sp => new ServiceStorageBlob(blobService, storage));
 
 builder.Services.AddControllers();
 builder.Services.AddOpenApi();
@@ -58,6 +69,7 @@ app.MapGet("/", context =>
 
 app.UseHttpsRedirection();
 
+app.UseCors();
 app.UseAuthentication();
 app.UseAuthorization();
 

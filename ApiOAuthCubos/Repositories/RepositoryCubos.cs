@@ -19,12 +19,50 @@ namespace ApiOAuthCubos.Repositories
         public async Task<List<Cubo>> GetCubosAsync()
         {
             var consulta = from datos in context.Cubos select datos;
-            return await consulta.ToListAsync();
+            List<Cubo> cubos = await consulta.ToListAsync();
+
+            foreach (var z in cubos)
+            {
+                if (!string.IsNullOrEmpty(z.Imagen) && !z.Imagen.StartsWith("http") && !z.Imagen.StartsWith("data:"))
+                {
+                    string blobName = z.Imagen;
+                    // Remove old prefix if present
+                    if (blobName.StartsWith("CUBOS/", StringComparison.OrdinalIgnoreCase))
+                        blobName = blobName.Substring("CUBOS/".Length);
+                    if (blobName.StartsWith("/"))
+                        blobName = blobName.Substring(1);
+
+                    z.Imagen = this.service.GetBlobUrl("cubos", blobName);
+                }
+            }
+
+            return cubos;
+        }
+
+        public async Task<Cubo> GetCuboAsync(int id)
+        {
+            Cubo cubo = await this.context.Cubos.FindAsync(id);
+            if (cubo != null && !string.IsNullOrEmpty(cubo.Imagen) && !cubo.Imagen.StartsWith("http") && !cubo.Imagen.StartsWith("data:"))
+            {
+                string blobName = cubo.Imagen;
+                if (blobName.StartsWith("CUBOS/", StringComparison.OrdinalIgnoreCase))
+                    blobName = blobName.Substring("CUBOS/".Length);
+                if (blobName.StartsWith("/"))
+                    blobName = blobName.Substring(1);
+
+                cubo.Imagen = this.service.GetBlobUrl("cubos", blobName);
+            }
+            return cubo;
         }
 
         public async Task<List<Cubo>> GetCuboByMarcaAsync(string marca)
         {
             return await context.Cubos.Where(e => e.Marca == marca).ToListAsync();
+        }
+
+        public async Task<List<string>> GetMarcasAsync()
+        {
+            return await this.context.Cubos.Select(c => c.Marca).Distinct().ToListAsync();
         }
 
         public async Task<int> GetMaxIdUser()
@@ -63,20 +101,20 @@ namespace ApiOAuthCubos.Repositories
 
         public async Task<List<Cubo>> GetCubosBlobAsync()
         {
+            // Keep for backward compatibility but return full blob urls
             List<Cubo> cubos = await this.context.Cubos.ToListAsync();
-            string containerUrl = this.service.GetContainerUrl("cubos");
 
             foreach (Cubo z in cubos)
             {
-                if (!z.Imagen.StartsWith("http"))
+                if (!string.IsNullOrEmpty(z.Imagen) && !z.Imagen.StartsWith("http") && !z.Imagen.StartsWith("data:"))
                 {
-                    string imagePath = z.Imagen;
-                    if (!imagePath.StartsWith("CUBOS/"))
-                    {
-                        imagePath = "CUBOS/" + imagePath;
-                    }
+                    string blobName = z.Imagen;
+                    if (blobName.StartsWith("CUBOS/", StringComparison.OrdinalIgnoreCase))
+                        blobName = blobName.Substring("CUBOS/".Length);
+                    if (blobName.StartsWith("/"))
+                        blobName = blobName.Substring(1);
 
-                    z.Imagen = containerUrl + "/" + imagePath;
+                    z.Imagen = this.service.GetBlobUrl("cubos", blobName);
                 }
             }
 
@@ -97,17 +135,16 @@ namespace ApiOAuthCubos.Repositories
 
             if (!string.IsNullOrEmpty(usuario.Avatar))
             {
-                string containerUrl = this.service.GetContainerUrl("cubos");
-
-                if (!usuario.Avatar.StartsWith("http"))
+                if (!usuario.Avatar.StartsWith("http") && !usuario.Avatar.StartsWith("data:"))
                 {
-                    string imagePath = usuario.Avatar;
-                    if (!imagePath.StartsWith("USUARIOS/"))
-                    {
-                        imagePath = "USUARIOS/" + imagePath;
-                    }
+                    string blobName = usuario.Avatar;
+                    if (blobName.StartsWith("USUARIOS/", StringComparison.OrdinalIgnoreCase))
+                        blobName = blobName.Substring("USUARIOS/".Length);
+                    if (blobName.StartsWith("/"))
+                        blobName = blobName.Substring(1);
 
-                    model.Avatar = containerUrl + "/" + imagePath;
+                    // Use SAS URL for private avatares container
+                    model.Avatar = this.service.GetBlobSasUrl("avatares", blobName);
                 }
                 else
                 {

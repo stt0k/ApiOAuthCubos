@@ -8,8 +8,6 @@ namespace ApiOAuthCubos.Helpers
     {
         private static IConfiguration configuration;
         private static SecretClient secretclient;
-        private static string saltconf;
-        private static string bucleconf;
         private static string passwd;
         public static void Initialize(IConfiguration config, SecretClient client)
         {
@@ -18,12 +16,7 @@ namespace ApiOAuthCubos.Helpers
         }
         public static void GetSecrets()
         {
-            KeyVaultSecret secretSalt = secretclient.GetSecret("Salt");
-            saltconf = secretSalt.Value;
-
-            KeyVaultSecret secretIterate = secretclient.GetSecret("Random");
-            bucleconf = secretIterate.Value;
-
+            // Only retrieve the Key secret. Remove Salt and Random usage.
             KeyVaultSecret secretKey = secretclient.GetSecret("Key");
             passwd = secretKey.Value;
         }
@@ -32,9 +25,8 @@ namespace ApiOAuthCubos.Helpers
         {
             GetSecrets();
 
-            byte[] saltpassword = EncriptarPasswordSalt
-                (passwd, saltconf, int.Parse(bucleconf));
-            string res = EncryptString(saltpassword, dato);
+            byte[] key = EncriptarPassword(passwd);
+            string res = EncryptString(key, dato);
             return res;
         }
 
@@ -42,9 +34,8 @@ namespace ApiOAuthCubos.Helpers
         {
             GetSecrets();
 
-            byte[] saltpassword = EncriptarPasswordSalt
-                (passwd, saltconf, int.Parse(bucleconf));
-            string res = DecryptString(saltpassword, dato);
+            byte[] key = EncriptarPassword(passwd);
+            string res = DecryptString(key, dato);
             return res;
         }
 
@@ -77,24 +68,14 @@ namespace ApiOAuthCubos.Helpers
             return Convert.ToBase64String(array);
         }
 
-        private static byte[] EncriptarPasswordSalt(string contenido
-            , string salt, int numhash)
+        private static byte[] EncriptarPassword(string contenido)
         {
-            string textocompleto = contenido + salt;
-            SHA256 objsha = SHA256.Create();
-            byte[] bytesalida = null;
-
-            try
+            // Derive a 32-byte key from the provided content using SHA256
+            using (SHA256 objsha = SHA256.Create())
             {
-                bytesalida = Encoding.UTF8.GetBytes(textocompleto);
-                for (int i = 0; i < numhash; i++)
-                    bytesalida = objsha.ComputeHash(bytesalida);
+                byte[] bytes = Encoding.UTF8.GetBytes(contenido ?? string.Empty);
+                return objsha.ComputeHash(bytes);
             }
-            finally
-            {
-                objsha.Clear();
-            }
-            return bytesalida;
         }
 
         private static string DecryptString(byte[] key, string cipherText)
@@ -121,5 +102,4 @@ namespace ApiOAuthCubos.Helpers
             }
         }
     }
-}
 }

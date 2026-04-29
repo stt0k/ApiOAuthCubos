@@ -2,7 +2,6 @@
 using ApiOAuthCubos.Models;
 using ApiOAuthCubos.Repositories;
 using Microsoft.AspNetCore.Authorization;
-using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 
 namespace ApiOAuthCubos.Controllers
@@ -20,52 +19,34 @@ namespace ApiOAuthCubos.Controllers
             this.helper = helper;
         }
 
-        [HttpGet("Cubos")]
+        // GET /api/Cubos
+        [HttpGet]
         public async Task<ActionResult<List<Cubo>>> GetCubos()
         {
             return await repo.GetCubosAsync();
         }
 
-        [Authorize]
-        [HttpGet("CubosImagenes")]
-        public async Task<ActionResult<List<Cubo>>> GetCubosImagenes()
+        // GET /api/Cubos/{id}
+        [HttpGet("{id}")]
+        public async Task<ActionResult<Cubo>> GetCubo(int id)
         {
-            return await repo.GetCubosBlobAsync();
+            Cubo cubo = await this.repo.GetCuboAsync(id);
+            if (cubo == null) return NotFound();
+            return Ok(cubo);
         }
 
-        [HttpGet("CubosByMarca")]
-        public async Task<ActionResult<List<Cubo>>> GetCubosByMarca(string marca)
+        // GET /api/Cubos/CubosMarca/{marca}
+        [HttpGet("CubosMarca/{marca}")]
+        public async Task<ActionResult<List<Cubo>>> GetCubosMarca(string marca)
         {
             return await repo.GetCuboByMarcaAsync(marca);
         }
 
-        [Authorize("PedidosUsusario")]
-        public async Task<ActionResult<List<Pedido>>> GetPedidosUsuario()
+        // GET /api/Cubos/Marcas
+        [HttpGet("Marcas")]
+        public async Task<ActionResult<List<string>>> GetMarcas()
         {
-            ClienteModel model = this.helper.GetUser();
-            var compras = await this.repo.GetCompraUsuarioAsync(model.IdUsuario);
-            return Ok(compras);
-        }
-
-        [Authorize]
-        [HttpPost("HacerPedido")]
-        public async Task<ActionResult> HacerPedido(List<int> idsZapatillas)
-        {
-            ClienteModel model = this.helper.GetUser();
-
-            if (idsZapatillas == null || idsZapatillas.Count == 0)
-            {
-                return BadRequest("Selecciona mas de una zapatilla");
-            }
-
-            await this.repo.RealizarPedido(model.IdUsuario, idsZapatillas);
-
-            return Ok(new
-            {
-                message = "Compra realizada",
-                userId = model.IdUsuario,
-                items = idsZapatillas.Count
-            });
+            return await repo.GetMarcasAsync();
         }
     }
 }
